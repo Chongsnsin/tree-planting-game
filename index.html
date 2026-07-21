@@ -990,6 +990,13 @@
     </div>
 
     <script>
+    // ========== 🆕 API配置（修改1/3）==========
+// ✅ 正确代码
+const API_CONFIG = {
+    baseURL: 'https://tree.hehe1314.xyz/api.php'  // 👈 添加开头的引号
+};
+let gameStartTime = null;  // 记录开始时间
+    
         // 游戏状态
         let gameState = {
             scenario: '',
@@ -1080,6 +1087,7 @@
 
         // 开始游戏 - 显示规则介绍页
         function startGame() {
+             gameStartTime = new Date();  // 🆕 添加这一行
             gameState.scenario = selectRandomScenario();
             gameState.scenarioConfig = scenarios[gameState.scenario];
             
@@ -1672,39 +1680,138 @@
         }
 
         // 提交结束
-        function submitEnd() {
-            // 先验证手机号
-            if (!validatePhone()) {
-                return;
-            }
-            
-            const phone = document.getElementById('phone-input').value.trim();
-            const name = document.getElementById('name-input') ? document.getElementById('name-input').value : '';
+      // ========== 🆕 提交函数 - 新版本（修改3/3）==========
+async function submitEnd() {
+    // 验证手机号
+    if (!validatePhone()) {
+        return;
+    }
+    
+    const phone = document.getElementById('phone-input').value.trim();
+    const nameInput = document.getElementById('name-input');
+    const name = nameInput ? nameInput.value.trim() : '';
+    
+    // 禁用提交按钮，防止重复提交
+    const submitBtn = document.querySelector('#end-page .btn');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中...';
+    submitBtn.style.opacity = '0.6';
+    
+    try {
+        // 准备提交数据
+        const gameData = {
+            scenario: gameState.scenario,
+            phone: phone,
+            personalEnergy: gameState.personalEnergy,
+            ecoEnergy: gameState.ecoEnergy,
+            treeGrowth: gameState.treeGrowth,
+            name: name || null,
+            startTime: formatDateTime(gameStartTime),
+            endTime: formatDateTime(new Date())
+        };
+        
+        console.log('📤 准备提交数据:', gameData);
+        
+        // 发送到后端
+        const response = await fetch(API_CONFIG.baseURL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(gameData)
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP错误! 状态: ${response.status}`);
+        }
+        
+        const result = await response.json();
+        console.log('📥 服务器响应:', result);
+        
+        if (result.success) {
+            // ✅ 提交成功
+            const personalMoney = (gameState.personalEnergy / 20).toFixed(2);
+            const ecoMoney = (gameState.ecoEnergy / 20).toFixed(2);
             
             showModal(
-                '感谢参与!',
-                `游戏已完成!<br><br>
-                您的数据已记录:<br>
-                手机号后4位:${phone}<br>
-                个人能量:${gameState.personalEnergy}g<br>
-                环保能量:${gameState.ecoEnergy}g<br>
-                树木成长:${gameState.treeGrowth}/7<br>
-                ${name ? `树牌姓名:${name}` : ''}`,
+                '🎉 提交成功!',
+                `<div style="text-align: center;">
+                    <p style="font-size: 1.3em; color: #4facfe; margin: 15px 0;">
+                        ✅ 您的游戏数据已成功保存!
+                    </p>
+                    <div style="text-align: left; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); 
+                                padding: 20px; border-radius: 12px; margin: 15px 0; 
+                                border-left: 4px solid #4facfe;">
+                        <p style="margin: 8px 0;"><strong>🆔 记录编号:</strong> ${result.data.record_id}</p>
+                        <p style="margin: 8px 0;"><strong>📱 手机后4位:</strong> ${phone}</p>
+                        <p style="margin: 8px 0;"><strong>🎮 游戏情境:</strong> ${gameState.scenarioConfig.name}</p>
+                        <hr style="margin: 12px 0; border: none; border-top: 1px solid #ddd;">
+                        <p style="margin: 8px 0;"><strong>💰 个人能量:</strong> ${gameState.personalEnergy}g (¥${personalMoney})</p>
+                        <p style="margin: 8px 0;"><strong>🌳 环保能量:</strong> ${gameState.ecoEnergy}g (¥${ecoMoney})</p>
+                        <p style="margin: 8px 0;"><strong>🌲 树木成长:</strong> ${gameState.treeGrowth}/7</p>
+                        ${name ? `<p style="margin: 8px 0;"><strong>👤 昵称:</strong> ${name}</p>` : ''}
+                    </div>
+                    <p style="color: #666; font-size: 0.95em; margin-top: 10px;">
+                        感谢您的参与！奖励将在审核后发放。
+                    </p>
+                </div>`,
                 () => {
-                    // 这里可以添加数据提交到后端的代码
-                    console.log('游戏数据:', {
-                        phone: phone,
-                        scenario: gameState.scenario,
-                        personalEnergy: gameState.personalEnergy,
-                        ecoEnergy: gameState.ecoEnergy,
-                        treeGrowth: gameState.treeGrowth,
-                        choices: gameState.roundChoices,
-                        name: name
-                    });
                     location.reload();
                 }
             );
+        } else {
+            // ❌ 服务器返回失败
+            throw new Error(result.message || '提交失败');
         }
+        
+    } catch (error) {
+        console.error('❌ 提交失败:', error);
+        
+        // 恢复按钮状态
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+        submitBtn.style.opacity = '1';
+        
+        // 显示错误信息
+        showModal(
+            '❌ 提交失败',
+            `<div style="text-align: center;">
+                <p style="font-size: 1.2em; color: #e74c3c; margin: 15px 0;">
+                    很抱歉，数据提交失败！
+                </p>
+                <div style="background: #fff3cd; padding: 15px; border-radius: 8px; 
+                            border-left: 4px solid #ffc107; text-align: left; margin: 15px 0;">
+                    <p style="margin: 5px 0;"><strong>可能的原因：</strong></p>
+                    <p style="margin: 5px 0;">• 网络连接不稳定</p>
+                    <p style="margin: 5px 0;">• 服务器暂时无响应</p>
+                    <p style="margin: 5px 0;">• API地址配置错误</p>
+                </div>
+                <p style="color: #666; font-size: 0.9em;">
+                    错误详情: ${error.message}
+                </p>
+                <p style="color: #4facfe; margin-top: 10px;">
+                    请检查网络后重试，或联系管理员。
+                </p>
+            </div>`,
+            null
+        );
+    }
+}
+
+// 格式化日期时间为 MySQL DATETIME 格式
+function formatDateTime(date) {
+    if (!date) return null;
+    
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+}
 
         // 手机号输入框只允许数字
         document.addEventListener('DOMContentLoaded', function() {
