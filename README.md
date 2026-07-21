@@ -31,6 +31,11 @@ https://chongsnsin.github.io/tree-planting-game/
 
 For demonstration purposes, users may enter any four digits when asked for the last four digits of a mobile phone number.
 
+## Expected output
+
+After the task is completed, the program displays personal energy, eco energy, the number of tree-planting choices, the personal reward and the tree-planting contribution.
+
+No information entered into the public demonstration is transmitted to or stored on an external server.
 
 ## Expected run time
 
